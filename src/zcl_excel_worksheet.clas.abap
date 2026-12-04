@@ -4539,8 +4539,7 @@ CLASS zcl_excel_worksheet IMPLEMENTATION.
 
 
   METHOD set_title.
-    DATA: lo_worksheets_iterator TYPE REF TO zcl_excel_collection_iterator,
-          lo_worksheet           TYPE REF TO zcl_excel_worksheet,
+    DATA: lo_worksheet           TYPE REF TO zcl_excel_worksheet,
           lv_rangesheetname_old  TYPE string,
           lv_rangesheetname_new  TYPE string,
           lo_ranges_iterator     TYPE REF TO zcl_excel_collection_iterator,
@@ -4569,18 +4568,12 @@ CLASS zcl_excel_worksheet IMPLEMENTATION.
 *--------------------------------------------------------------------*
 * Check whether title is unique in workbook
 *--------------------------------------------------------------------*
-    lo_worksheets_iterator = me->excel->get_worksheets_iterator( ).
-    WHILE lo_worksheets_iterator->has_next( ) = abap_true.
-
-      lo_worksheet ?= lo_worksheets_iterator->get_next( ).
-      CHECK me->guid <> lo_worksheet->get_guid( ).  " Don't check against itself
-      IF ip_title = lo_worksheet->get_title( ).  " Not unique --> raise exception
-        lv_errormessage = 'Duplicate sheetname &'.
-        REPLACE '&' IN lv_errormessage WITH ip_title.
-        zcx_excel=>raise_text( lv_errormessage ).
-      ENDIF.
-
-    ENDWHILE.
+    lo_worksheet = me->excel->get_worksheet_by_name( ip_title ).
+    IF lo_worksheet IS BOUND AND lo_worksheet <> me.
+      lv_errormessage = 'Duplicate sheetname &'.
+      REPLACE '&' IN lv_errormessage WITH ip_title.
+      zcx_excel=>raise_text( lv_errormessage ).
+    ENDIF.
 
 *--------------------------------------------------------------------*
 * Remember old sheetname and rename sheet to desired name
