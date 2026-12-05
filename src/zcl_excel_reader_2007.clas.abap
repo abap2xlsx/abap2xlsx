@@ -337,6 +337,7 @@ CLASS zcl_excel_reader_2007 DEFINITION
                END OF namespace.
 
   PRIVATE SECTION.
+    CONSTANTS c_escape_pattern TYPE string VALUE '_x[0-9A-Fa-f]{4}_'.
 
     DATA zip TYPE REF TO lcl_zip_archive .
     DATA: gid TYPE i.
@@ -4315,41 +4316,24 @@ CLASS zcl_excel_reader_2007 IMPLEMENTATION.
 
   METHOD unescape_string_value.
 
-    DATA:
-      "Marks the Position before the searched Pattern occurs in the String
-      "For example in String A_X_TEST_X, the Table is filled with 1 and 8
-      lt_character_positions       TYPE TABLE OF i,
-      lv_character_position        TYPE i,
-      lv_character_position_plus_2 TYPE i,
-      lv_character_position_plus_6 TYPE i,
-      lv_unescaped_value           TYPE string.
+    DATA: lt_matches TYPE match_result_tab,
+          ls_match   TYPE match_result,
+          lv_offset  TYPE i,
+          lv_value   TYPE string.
 
-    " The text "_x...._", with "_x" not "_X". Each "." represents one character, being 0-9 a-f or A-F (case insensitive),
-    " is interpreted like Unicode character U+.... (e.g. "_x0041_" is rendered like "A") is for characters.
-    " To not interpret it, Excel replaces the first "_" with "_x005f_".
     result = i_value.
-
-    IF provided_string_is_escaped( i_value ) = abap_true.
-      CLEAR lt_character_positions.
-      APPEND sy-fdpos TO lt_character_positions.
-      lv_character_position = sy-fdpos + 1.
-      WHILE result+lv_character_position CS '_x'.
-        ADD sy-fdpos TO lv_character_position.
-        APPEND lv_character_position TO lt_character_positions.
-        ADD 1 TO lv_character_position.
-      ENDWHILE.
-      SORT lt_character_positions BY table_line DESCENDING.
-      LOOP AT lt_character_positions INTO lv_character_position.
-        lv_character_position_plus_2 = lv_character_position + 2.
-        lv_character_position_plus_6 = lv_character_position + 6.
-        IF substring( val = result off = lv_character_position_plus_2 len = 4 ) CO '0123456789ABCDEFabcdef'.
-          IF substring( val = result off = lv_character_position_plus_6 len = 1 ) = '_'.
-            lv_unescaped_value = cl_abap_conv_in_ce=>uccp( to_upper( substring( val = result off = lv_character_position_plus_2 len = 4 ) ) ).
-            REPLACE SECTION OFFSET lv_character_position LENGTH 7 OF result WITH lv_unescaped_value.
-          ENDIF.
-        ENDIF.
-      ENDLOOP.
+    IF provided_string_is_escaped( i_value ) = abap_false.
+      RETURN.
     ENDIF.
+
+    " Match the original text only: _x005F_x0041_ represents the literal _x0041_.
+    FIND ALL OCCURRENCES OF REGEX c_escape_pattern IN i_value RESULTS lt_matches.
+    SORT lt_matches BY offset DESCENDING.
+    LOOP AT lt_matches INTO ls_match.
+      lv_offset = ls_match-offset + 2.
+      lv_value = |{ cl_abap_conv_in_ce=>uccp( to_upper( substring( val = i_value off = lv_offset len = 4 ) ) ) WIDTH = 1 }|.
+      REPLACE SECTION OFFSET ls_match-offset LENGTH ls_match-length OF result WITH lv_value.
+    ENDLOOP.
 
   ENDMETHOD.
 
@@ -4470,17 +4454,9 @@ CLASS zcl_excel_reader_2007 IMPLEMENTATION.
 
   ENDMETHOD.
   METHOD provided_string_is_escaped.
-
-    "Check if passed value is really an escaped Character
     IF value CS '_x'.
-      is_escaped = abap_true.
-       TRY.
-          IF substring( val = value off = sy-fdpos + 6 len = 1 ) <> '_'.
-            is_escaped = abap_false.
-          ENDIF.
-        CATCH cx_sy_range_out_of_bounds.
-          is_escaped = abap_false.
-      ENDTRY.
+      FIND REGEX c_escape_pattern IN value.
+      is_escaped = boolc( sy-subrc = 0 ).
     ENDIF.
   ENDMETHOD.
 
