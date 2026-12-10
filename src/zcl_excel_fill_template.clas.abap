@@ -597,7 +597,16 @@ CLASS zcl_excel_fill_template IMPLEMENTATION.
     TRANSLATE lv_range_name TO UPPER CASE.
     lv_range_address = io_range->get_value( ).
 
-    SPLIT lv_range_address AT '!' INTO lv_range_sheet lv_tmp_value.
+    " A quoted sheet title may itself contain an exclamation mark.
+    FIND REGEX '^(.*)!([^!]*)$' IN lv_range_address SUBMATCHES lv_range_sheet lv_tmp_value.
+    IF sy-subrc <> 0.
+      RETURN.
+    ENDIF.
+    TRY.
+        lv_range_sheet = zcl_excel_common=>unescape_string( lv_range_sheet ).
+      CATCH zcx_excel.
+        RETURN.
+    ENDTRY.
 
     SPLIT lv_tmp_value AT ':' INTO lv_range_start lv_range_stop.
 
