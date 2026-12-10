@@ -15,6 +15,7 @@ CLASS ltc_unescape_string_value DEFINITION
     METHODS no_escaping FOR TESTING.
     METHODS one_escaped_character FOR TESTING.
     METHODS two_escaped_characters FOR TESTING.
+    METHODS mixed_literals_and_escapes FOR TESTING.
     METHODS skip_when_not_escaped FOR TESTING RAISING cx_static_check.
 
     METHODS run_cut
@@ -29,6 +30,13 @@ CLASS ltc_unescape_string_value IMPLEMENTATION.
 
   METHOD escaped_character_inside_text.
     run_cut( input = 'start _x0000_ end' exp = |start { cl_abap_conv_in_ce=>uccp( '0000' ) } end| ).
+  ENDMETHOD.
+
+  METHOD mixed_literals_and_escapes.
+    run_cut( input = 'prefix_xbe)H%_x001D_suffix' exp = |prefix_xbe)H%{ cl_abap_conv_in_ce=>uccp( '001D' ) }suffix| ).
+    run_cut( input = '_X0041_ and _x0042_ then _x' exp = '_X0041_ and B then _x' ).
+    run_cut( input = '_x005F_x0041__x0042_' exp = '_x0041_B' ).
+    run_cut( input = 'a_x0020_b' exp = 'a b' ).
   ENDMETHOD.
 
   METHOD no_escaping.
